@@ -48,6 +48,8 @@ ENTRY_FIELDS = (
     "email",
     "sign_in",
     "linked_accounts",
+    "code_road",
+    "code_limit",
     "last_verified",
     "notes",
 )
@@ -148,6 +150,25 @@ def clean_verifier(data) -> dict:
     return {"type": None}
 
 
+def clean_code_log(data) -> dict:
+    """Normalize the per-site code-request log: site -> {"date", "count"}."""
+    log: dict = {}
+    if not isinstance(data, dict):
+        return log
+    for key, item in data.items():
+        if not isinstance(item, dict):
+            continue
+        try:
+            count = int(item.get("count", 0))
+        except (TypeError, ValueError):
+            continue
+        date = str(item.get("date", ""))
+        if not key or count < 0 or not date:
+            continue
+        log[str(key)] = {"date": date, "count": count}
+    return log
+
+
 def default_vault_path() -> str:
     """The vault file lives beside the program, on the owner's own device."""
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "handshake.vault")
@@ -163,6 +184,7 @@ class Vault:
         self._iterations: int | None = None
         self._entries: list[dict] = []
         self._verifier: dict | None = None
+        self._code_log: dict = {}
 
     # -- state -----------------------------------------------------------
 
@@ -193,6 +215,18 @@ class Vault:
         self._verifier = clean_verifier(state)
         self.save()
 
+    @property
+    def code_log(self) -> dict:
+        """Copies of the per-site code-request log; empty while sealed."""
+        return copy.deepcopy(self._code_log)
+
+    def set_code_log(self, log: dict) -> None:
+        """Store the code-request log (encrypted), only while the vault is open."""
+        if not self.is_open:
+            raise VaultError("The vault is sealed — the code log can only be changed from inside.")
+        self._code_log = clean_code_log(log)
+        self.save()
+
     # -- opening and sealing --------------------------------------------
 
     def create(self, master_password: str) -> None:
@@ -207,6 +241,7 @@ class Vault:
         self._iterations = iterations
         self._entries = []
         self._verifier = {"type": None}
+        self._code_log = {}
         self.save()
 
     def open(self, master_password: str) -> None:
@@ -259,6 +294,7 @@ class Vault:
             "iterations": iterations,
             "entries": entries,
             "verifier": clean_verifier(data.get("verifier")),
+            "code_log": clean_code_log(data.get("code_log")),
         }
 
     def open_decrypted(self, state: dict) -> None:
@@ -268,6 +304,7 @@ class Vault:
         self._iterations = state["iterations"]
         self._entries = [clean_entry(entry) for entry in state.get("entries", [])]
         self._verifier = clean_verifier(state.get("verifier"))
+        self._code_log = clean_code_log(state.get("code_log"))
 
     def seal(self) -> None:
         """Turn the vault OFF: forget the key and the entries. Nothing read, nothing written."""
@@ -276,6 +313,7 @@ class Vault:
         self._iterations = None
         self._entries = []
         self._verifier = None
+        self._code_log = {}
 
     # -- reading and writing the file ------------------------------------
 
@@ -304,6 +342,7 @@ class Vault:
         payload = {
             "entries": self._entries,
             "verifier": self._verifier or {"type": None},
+            "code_log": self._code_log,
         }
         plaintext = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         nonce = secrets.token_bytes(NONCE_BYTES)

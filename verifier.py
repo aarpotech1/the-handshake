@@ -236,3 +236,97 @@ class Verifier:
     def remove_gate(self) -> None:
         self._require_open()
         self.vault.set_verifier({"type": None})
+
+    # -- outward: the road a code takes, before a code is requested ------
+
+    @staticmethod
+    def _site_key(entry: dict) -> str:
+        site = str(entry.get("site", "")).strip().lower()
+        if site:
+            return site
+        username = str(entry.get("username", "")).strip().lower()
+        return username or "(unnamed)"
+
+    def road_for(self, entry: dict) -> str:
+        """The exact road this account's code takes, in plain words."""
+        recorded = str(entry.get("code_road", "")).strip()
+        if recorded:
+            return recorded
+        sign_in = str(entry.get("sign_in", "")).strip()
+        email = str(entry.get("email", "")).strip()
+        if sign_in == "code by email":
+            if email:
+                return f"the code goes to the email {email}"
+            return "the code goes by email — the email is not recorded"
+        if sign_in == "code by text":
+            return "the code goes by text to the phone on file — no phone is recorded"
+        if sign_in in ("Google", "passkey", "app approval"):
+            return f"this account signs in by {sign_in} — no emailed or texted code on record"
+        return "no road recorded — write down where this site's code goes"
+
+    def code_limit(self, entry: dict) -> int | None:
+        """The owner's daily request limit for this site, or None when unset."""
+        text = str(entry.get("code_limit", "")).strip()
+        if not text:
+            return None
+        try:
+            limit = int(text)
+        except ValueError:
+            return None
+        return limit if limit > 0 else None
+
+    def code_state(self, entry: dict) -> dict:
+        """Today's code requests for this site, against the owner's daily limit."""
+        key = self._site_key(entry)
+        limit = self.code_limit(entry)
+        log = self.vault.code_log.get(key) or {}
+        count = int(log.get("count", 0)) if log.get("date") == vault.today() else 0
+        return {
+            "site": key,
+            "date": vault.today(),
+            "count": count,
+            "limit": limit,
+            "left": None if limit is None else max(limit - count, 0),
+        }
+
+    def preview_code_request(self, entry: dict, date: str | None = None) -> dict:
+        """What a code request would cost, BEFORE it is logged: road, count, warning."""
+        key = self._site_key(entry)
+        limit = self.code_limit(entry)
+        day = date or vault.today()
+        log = self.vault.code_log.get(key) or {}
+        count = int(log.get("count", 0)) if log.get("date") == day else 0
+        after = count + 1
+        tripped = bool(limit is not None and after > limit)
+        road = self.road_for(entry)
+        if tripped:
+            warning = (
+                f"Today {count} code request(s) are already logged for this site and the daily "
+                f"limit is {limit} — this request would be number {after} and trip it."
+            )
+        elif limit is not None:
+            warning = (
+                f"This would be request {after} of {limit} today for this site — "
+                f"{max(limit - after, 0)} left after it."
+            )
+        else:
+            warning = f"This would be request {after} today for this site — no daily limit set."
+        return {
+            "site": key,
+            "date": day,
+            "road": road,
+            "count": count,
+            "after": after,
+            "limit": limit,
+            "tripped": tripped,
+            "warning": warning,
+        }
+
+    def record_code_request(self, entry: dict, date: str | None = None) -> dict:
+        """Log a code request for this site today, encrypted in the vault."""
+        self._require_open()
+        preview = self.preview_code_request(entry, date)
+        log = self.vault.code_log
+        log[preview["site"]] = {"date": preview["date"], "count": preview["after"]}
+        self.vault.set_code_log(log)
+        return preview

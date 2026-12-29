@@ -15,14 +15,15 @@ from tkinter import messagebox, ttk
 import vault
 import verifier
 
-BG = "#f4efe2"
-PANEL = "#fffdf7"
-INK = "#1b1b1b"
-MUTED = "#5a5445"
-ACCENT = "#7a1f1f"
-LINE = "#c9bfa8"
-SWITCH_OFF = "#e2dac6"
-SWITCH_ON = "#cfe6c4"
+BG = "#f2efe7"
+PANEL = "#ffffff"
+INK = "#16212b"
+MUTED = "#57646f"
+ACCENT = "#1d4e6b"
+LINE = "#d7d0bf"
+SWITCH_OFF = "#e5dfcf"
+SWITCH_ON = "#bee2c6"
+CRIMSON = "#8a2727"
 
 
 def _family() -> str:
@@ -99,46 +100,48 @@ class HandshakeFace:
     # -- header and status bar ------------------------------------------
 
     def _build_header(self) -> None:
-        header = tk.Frame(self.root, bg=BG)
-        header.pack(fill="x", padx=18, pady=(14, 4))
+        header = tk.Frame(self.root, bg=INK)
+        header.pack(fill="x")
+        title_block = tk.Frame(header, bg=INK)
+        title_block.pack(side="left", padx=20, pady=12)
         tk.Label(
-            header, text="THE HANDSHAKE", font=self.font(26, "bold"), bg=BG, fg=INK
-        ).pack(side="left")
+            title_block, text="THE HANDSHAKE", font=self.font(26, "bold"), bg=INK, fg="#f5f1e6"
+        ).pack(anchor="w")
         tk.Label(
-            header,
+            title_block,
             text="The Vault — every door, every key, on your device",
-            font=self.font(14),
-            bg=BG,
-            fg=MUTED,
-        ).pack(side="left", padx=(14, 0), pady=(8, 0))
+            font=self.font(13),
+            bg=INK,
+            fg="#b9c3cc",
+        ).pack(anchor="w")
         self.switch_btn = tk.Button(
             header,
             text="OFF — vault sealed",
             font=self.font(16, "bold"),
             bg=SWITCH_OFF,
             fg=INK,
-            activebackground="#d6cdb6",
-            relief="raised",
-            bd=3,
-            padx=18,
-            pady=8,
+            activebackground="#d8d1bf",
+            relief="flat",
+            bd=0,
+            padx=20,
+            pady=12,
             cursor="hand2",
             command=self.toggle_switch,
         )
-        self.switch_btn.pack(side="right")
+        self.switch_btn.pack(side="right", padx=20, pady=12)
 
     def _build_status_bar(self) -> None:
-        bar = tk.Frame(self.root, bg="#e8e0cd", highlightbackground=LINE, highlightthickness=1)
+        bar = tk.Frame(self.root, bg="#e9e4d5", highlightbackground=LINE, highlightthickness=1)
         bar.pack(side="bottom", fill="x")
         tk.Label(
             bar,
             textvariable=self.status_var,
             font=self.font(14),
-            bg="#e8e0cd",
+            bg="#e9e4d5",
             fg=INK,
             anchor="w",
-            padx=12,
-            pady=8,
+            padx=14,
+            pady=9,
         ).pack(fill="x")
 
     # -- the sealed face -------------------------------------------------
@@ -212,7 +215,7 @@ class HandshakeFace:
             font=self.font(19, "bold"),
             bg=ACCENT,
             fg="#ffffff",
-            activebackground="#5e1515",
+            activebackground="#143a51",
             activeforeground="#ffffff",
             padx=24,
             pady=12,
@@ -374,9 +377,9 @@ class HandshakeFace:
             list_buttons,
             text="New Entry",
             font=self.font(16, "bold"),
-            bg="#e2dac6",
+            bg="#e9e4d5",
             fg=INK,
-            activebackground="#d6cdb6",
+            activebackground="#dad4c2",
             padx=12,
             pady=8,
             relief="raised",
@@ -388,9 +391,9 @@ class HandshakeFace:
             list_buttons,
             text="Delete Entry",
             font=self.font(16, "bold"),
-            bg="#efd9d9",
-            fg=ACCENT,
-            activebackground="#e4c4c4",
+            bg="#f6e3e3",
+            fg=CRIMSON,
+            activebackground="#e9cdcd",
             padx=12,
             pady=8,
             relief="raised",
@@ -403,9 +406,9 @@ class HandshakeFace:
             left,
             text="Second Gate…",
             font=self.font(15, "bold"),
-            bg="#e8e0cd",
+            bg="#ece7d9",
             fg=INK,
-            activebackground="#d9cfb8",
+            activebackground="#ddd7c5",
             padx=12,
             pady=7,
             relief="raised",
@@ -414,12 +417,27 @@ class HandshakeFace:
             command=self._open_gate_dialog,
         ).pack(fill="x", pady=(6, 0))
 
+        tk.Button(
+            left,
+            text="Code Road…",
+            font=self.font(15, "bold"),
+            bg="#dfe9f0",
+            fg="#143a51",
+            activebackground="#cfdde8",
+            padx=12,
+            pady=7,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=self._open_road_dialog,
+        ).pack(fill="x", pady=(6, 0))
+
         self.form = tk.Frame(
             self.open_frame, bg=PANEL, highlightbackground=LINE, highlightthickness=2
         )
         self.form.pack(side="left", fill="both", expand=True)
         self.form.grid_columnconfigure(1, weight=1)
-        self.form.grid_rowconfigure(7, weight=1)
+        self.form.grid_rowconfigure(9, weight=1)
 
         row = 0
         self._make_entry_row(self.form, row, "Site", "site")
@@ -446,9 +464,9 @@ class HandshakeFace:
             password_holder,
             text="Copy Password",
             font=self.font(14, "bold"),
-            bg="#e2dac6",
+            bg="#e9e4d5",
             fg=INK,
-            activebackground="#d6cdb6",
+            activebackground="#dad4c2",
             padx=10,
             pady=5,
             relief="raised",
@@ -489,6 +507,10 @@ class HandshakeFace:
 
         self._make_entry_row(self.form, row, "Linked accounts", "linked_accounts")
         row += 1
+        self._make_entry_row(self.form, row, "Code road (where a code goes)", "code_road")
+        row += 1
+        self._make_entry_row(self.form, row, "Daily code limit (blank = none)", "code_limit")
+        row += 1
         self._make_entry_row(self.form, row, "Last verified (YYYY-MM-DD)", "last_verified")
         row += 1
 
@@ -515,7 +537,7 @@ class HandshakeFace:
             font=self.font(18, "bold"),
             bg=ACCENT,
             fg="#ffffff",
-            activebackground="#5e1515",
+            activebackground="#143a51",
             activeforeground="#ffffff",
             padx=22,
             pady=10,
@@ -782,7 +804,7 @@ class HandshakeFace:
             font=self.font(19, "bold"),
             bg=ACCENT,
             fg="#ffffff",
-            activebackground="#5e1515",
+            activebackground="#143a51",
             activeforeground="#ffffff",
             padx=24,
             pady=12,
@@ -795,9 +817,9 @@ class HandshakeFace:
             buttons,
             text="Start Over",
             font=self.font(16, "bold"),
-            bg="#e2dac6",
+            bg="#e9e4d5",
             fg=INK,
-            activebackground="#d6cdb6",
+            activebackground="#dad4c2",
             padx=18,
             pady=12,
             relief="raised",
@@ -964,9 +986,9 @@ class HandshakeFace:
                     area,
                     text="+ Another question",
                     font=self.font(14, "bold"),
-                    bg="#e2dac6",
+                    bg="#e9e4d5",
                     fg=INK,
-                    activebackground="#d6cdb6",
+                    activebackground="#dad4c2",
                     padx=10,
                     pady=5,
                     relief="raised",
@@ -1075,7 +1097,7 @@ class HandshakeFace:
             font=self.font(17, "bold"),
             bg=ACCENT,
             fg="#ffffff",
-            activebackground="#5e1515",
+            activebackground="#143a51",
             activeforeground="#ffffff",
             padx=18,
             pady=9,
@@ -1088,9 +1110,9 @@ class HandshakeFace:
             buttons,
             text="Cancel",
             font=self.font(15, "bold"),
-            bg="#e2dac6",
+            bg="#e9e4d5",
             fg=INK,
-            activebackground="#d6cdb6",
+            activebackground="#dad4c2",
             padx=14,
             pady=9,
             relief="raised",
@@ -1100,6 +1122,163 @@ class HandshakeFace:
         ).pack(side="left", padx=(10, 0))
 
         area.pack(fill="both", expand=True, padx=22, pady=10)
+        refresh()
+
+    # -- the code road dialog (outward verification) ---------------------
+
+    def _open_road_dialog(self) -> None:
+        if not self.vault.is_open:
+            return
+        if self.selected_index is None or self.selected_index >= len(self.vault.entries):
+            self.sound("tap")
+            self._say("Select an account in the list first, then open Code Road.")
+            messagebox.showinfo(
+                "THE HANDSHAKE", "Select an account in the list first, then open Code Road."
+            )
+            return
+        index = self.selected_index
+        dialog = tk.Toplevel(self.root)
+        dialog.title("THE HANDSHAKE — Code Road")
+        dialog.configure(bg=PANEL)
+        dialog.transient(self.root)
+        dialog.geometry("720x560")
+        try:
+            dialog.grab_set()
+        except tk.TclError:
+            pass
+
+        entry = self.vault.entries[index]
+        heading = entry["site"] or entry["username"] or "this account"
+        tk.Label(
+            dialog,
+            text="The road before a code is asked",
+            font=self.font(22, "bold"),
+            bg=PANEL,
+            fg=INK,
+        ).pack(anchor="w", padx=22, pady=(18, 4))
+        tk.Label(dialog, text=heading, font=self.font(17, "bold"), bg=PANEL, fg=ACCENT).pack(
+            anchor="w", padx=22, pady=(0, 12)
+        )
+
+        road_var = tk.StringVar()
+        warning_var = tk.StringVar()
+        state_var = tk.StringVar()
+
+        tk.Label(
+            dialog, text="Where the code goes", font=self.font(15, "bold"), bg=PANEL, fg=INK
+        ).pack(anchor="w", padx=22)
+        tk.Label(
+            dialog,
+            textvariable=road_var,
+            font=self.font(16),
+            bg=PANEL,
+            fg=INK,
+            justify="left",
+            wraplength=660,
+        ).pack(anchor="w", padx=22, pady=(2, 12))
+        tk.Label(
+            dialog, text="Today's code requests", font=self.font(15, "bold"), bg=PANEL, fg=INK
+        ).pack(anchor="w", padx=22)
+        tk.Label(
+            dialog,
+            textvariable=state_var,
+            font=self.font(16),
+            bg=PANEL,
+            fg=INK,
+            justify="left",
+            wraplength=660,
+        ).pack(anchor="w", padx=22, pady=(2, 12))
+        tk.Label(
+            dialog,
+            text="If you request a code now",
+            font=self.font(15, "bold"),
+            bg=PANEL,
+            fg=INK,
+        ).pack(anchor="w", padx=22)
+        warning_label = tk.Label(
+            dialog,
+            textvariable=warning_var,
+            font=self.font(16),
+            bg=PANEL,
+            fg=INK,
+            justify="left",
+            wraplength=660,
+        )
+        warning_label.pack(anchor="w", padx=22, pady=(2, 12))
+
+        def current_entry() -> dict:
+            entries = self.vault.entries
+            if index < len(entries):
+                return entries[index]
+            return entry
+
+        def refresh() -> None:
+            current = current_entry()
+            preview = self.verifier.preview_code_request(current)
+            state = self.verifier.code_state(current)
+            road_var.set(preview["road"])
+            limit_text = (
+                "no daily limit set"
+                if state["limit"] is None
+                else f"daily limit {state['limit']}"
+            )
+            state_var.set(f"{state['count']} request(s) logged today — {limit_text}.")
+            warning_var.set(preview["warning"])
+            warning_label.config(fg=CRIMSON if preview["tripped"] else INK)
+
+        def log_request() -> None:
+            current = current_entry()
+            preview = self.verifier.preview_code_request(current)
+            if preview["tripped"]:
+                if not messagebox.askyesno(
+                    "THE HANDSHAKE",
+                    preview["warning"] + "\n\nLog this request anyway?",
+                    parent=dialog,
+                ):
+                    self.sound("tap")
+                    return
+            try:
+                self.verifier.record_code_request(current)
+            except (verifier.VerifierError, vault.VaultError) as exc:
+                self.sound("error")
+                messagebox.showerror("THE HANDSHAKE", str(exc), parent=dialog)
+                return
+            self.sound("ok")
+            self._say(f"Code request logged for {heading}.")
+            refresh()
+
+        buttons = tk.Frame(dialog, bg=PANEL)
+        buttons.pack(side="bottom", anchor="e", padx=22, pady=(4, 18))
+        tk.Button(
+            buttons,
+            text="Log a Code Request",
+            font=self.font(16, "bold"),
+            bg=ACCENT,
+            fg="#ffffff",
+            activebackground="#143a51",
+            activeforeground="#ffffff",
+            padx=16,
+            pady=9,
+            relief="raised",
+            bd=3,
+            cursor="hand2",
+            command=log_request,
+        ).pack(side="left")
+        tk.Button(
+            buttons,
+            text="Close",
+            font=self.font(15, "bold"),
+            bg="#e9e4d5",
+            fg=INK,
+            activebackground="#dad4c2",
+            padx=14,
+            pady=9,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=dialog.destroy,
+        ).pack(side="left", padx=(10, 0))
+
         refresh()
 
     # -- closing ---------------------------------------------------------
