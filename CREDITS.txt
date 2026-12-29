@@ -7,8 +7,11 @@ for their artistic ability and what they provided, in every build.
 - FluidMilk: project partner — the build road, when the Captain gives the word.
 - Grok (xAI): party to the Big Three; the transfer road this project traveled.
 - Python and the Python Software Foundation: the language the fleet stands on.
-- The encryption library and every driver, tool, and maker used at build time
-  will be named here with source and license, per the law, as the build lands.
+- cryptography (Python Cryptographic Authority, Apache License 2.0 or
+  BSD 3-Clause): AES-256-GCM authenticated encryption for the vault.
+- Tcl/Tk and Python's tkinter (Tcl/Tk license, BSD-style): the window face.
+- hashlib and unittest from Python's standard library (PSF License):
+  PBKDF2 key derivation and the counted tests.
 - The morning of 2026-12-29: the requirements, learned the hard way.
 
 Thank you, all.

@@ -51,6 +51,7 @@ ENTRY_FIELDS = (
     "code_road",
     "code_limit",
     "last_verified",
+    "rejected",
     "notes",
 )
 
@@ -383,7 +384,13 @@ class Vault:
             raise VaultError("The vault is sealed — turn it ON first.")
         if not 0 <= index < len(self._entries):
             raise IndexError("No such entry.")
-        self._entries[index] = clean_entry(entry)
+        old = self._entries[index]
+        new = clean_entry(entry)
+        if new["password"] and new["password"] != old["password"]:
+            # Replacing the password clears the rejected flag and counts as verified today.
+            new["rejected"] = ""
+            new["last_verified"] = today()
+        self._entries[index] = new
         self.save()
 
     def delete_entry(self, index: int) -> None:

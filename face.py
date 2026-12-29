@@ -8,10 +8,12 @@ Run:  python3 face.py [vault file path]
 
 from __future__ import annotations
 
+import math
 import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+import health
 import vault
 import verifier
 
@@ -41,6 +43,7 @@ class HandshakeFace:
         self.root = root
         self.vault = vault.Vault(vault_path)
         self.verifier = verifier.Verifier(self.vault)
+        self.health = health.Health(self.vault)
         self.selected_index: int | None = None
         self.form_vars: dict[str, tk.StringVar] = {}
         self.gate_vars: list[tk.StringVar] = []
@@ -65,6 +68,19 @@ class HandshakeFace:
 
         self._build_header()
         self._build_status_bar()
+        self.alert_var = tk.StringVar(value="")
+        self.alert_label = tk.Label(
+            root,
+            textvariable=self.alert_var,
+            font=self.font(14, "bold"),
+            bg="#fbe9c9",
+            fg="#6b4a10",
+            anchor="w",
+            justify="left",
+            padx=16,
+            pady=8,
+            wraplength=1000,
+        )
         self.body = tk.Frame(root, bg=BG)
         self.body.pack(fill="both", expand=True, padx=18, pady=(4, 8))
         self._build_locked()
@@ -96,6 +112,25 @@ class HandshakeFace:
 
     def _say(self, text: str) -> None:
         self.status_var.set(text)
+
+    def _update_alert(self) -> None:
+        """The stale-key banner at the top of the face, or none when all is well."""
+        if not self.vault.is_open:
+            self.alert_label.pack_forget()
+            self.alert_var.set("")
+            return
+        text = self.health.stale_banner()
+        if not text:
+            self.alert_label.pack_forget()
+            self.alert_var.set("")
+            return
+        self.alert_var.set(text)
+        self.alert_label.config(
+            bg="#fbe9c9", fg="#6b4a10"
+        ) if not text.startswith("STALE KEYS") else self.alert_label.config(
+            bg="#f7dcdc", fg=CRIMSON
+        )
+        self.alert_label.pack(fill="x", before=self.body)
 
     # -- header and status bar ------------------------------------------
 
@@ -229,6 +264,7 @@ class HandshakeFace:
     def _show_locked(self) -> None:
         self.open_frame.pack_forget()
         self.gate_frame.pack_forget()
+        self._update_alert()
         self.locked_frame.pack(fill="both", expand=True)
         if self.vault.exists:
             self.locked_title.config(text="The vault is sealed")
@@ -432,6 +468,36 @@ class HandshakeFace:
             command=self._open_road_dialog,
         ).pack(fill="x", pady=(6, 0))
 
+        tk.Button(
+            left,
+            text="Account Map",
+            font=self.font(15, "bold"),
+            bg="#e3efe4",
+            fg="#1e5a2c",
+            activebackground="#d3e5d5",
+            padx=12,
+            pady=7,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=self._open_map,
+        ).pack(fill="x", pady=(6, 0))
+
+        tk.Button(
+            left,
+            text="Setup Assistant…",
+            font=self.font(15, "bold"),
+            bg="#ece7d9",
+            fg=INK,
+            activebackground="#ddd7c5",
+            padx=12,
+            pady=7,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=lambda: self._open_assistant(),
+        ).pack(fill="x", pady=(6, 0))
+
         self.form = tk.Frame(
             self.open_frame, bg=PANEL, highlightbackground=LINE, highlightthickness=2
         )
@@ -531,8 +597,38 @@ class HandshakeFace:
         self.notes_text.grid(row=row, column=1, sticky="nsew", padx=(0, 14), pady=(10, 2))
         row += 1
 
+        self.form_buttons = tk.Frame(self.form, bg=PANEL)
+        self.form_buttons.grid(row=row, column=1, sticky="e", padx=(0, 14), pady=(8, 14))
         tk.Button(
-            self.form,
+            self.form_buttons,
+            text="Mark Rejected",
+            font=self.font(15, "bold"),
+            bg="#f6e3e3",
+            fg=CRIMSON,
+            activebackground="#e9cdcd",
+            padx=14,
+            pady=10,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=self.mark_rejected,
+        ).pack(side="left", padx=(0, 8))
+        tk.Button(
+            self.form_buttons,
+            text="Verified Today",
+            font=self.font(15, "bold"),
+            bg="#dfe9f0",
+            fg="#143a51",
+            activebackground="#cfdde8",
+            padx=14,
+            pady=10,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=self.mark_verified_today,
+        ).pack(side="left", padx=(0, 8))
+        tk.Button(
+            self.form_buttons,
             text="Save Entry",
             font=self.font(18, "bold"),
             bg=ACCENT,
@@ -545,7 +641,7 @@ class HandshakeFace:
             bd=3,
             cursor="hand2",
             command=self.save_entry,
-        ).grid(row=row, column=1, sticky="e", padx=(0, 14), pady=(8, 14))
+        ).pack(side="left")
 
     def _make_entry_row(self, parent: tk.Frame, row: int, text: str, key: str) -> None:
         tk.Label(
@@ -565,13 +661,20 @@ class HandshakeFace:
         self.switch_btn.config(text="ON — vault open", bg=SWITCH_ON)
         self._refresh_entries()
         self.new_entry()
+        self._update_alert()
 
     def _refresh_entries(self) -> None:
         self.listbox.delete(0, "end")
         for entry in self.vault.entries:
             site = entry["site"] or "(no site)"
             username = entry["username"] or "(no username)"
-            self.listbox.insert("end", f"{site} — {username}")
+            prefix = ""
+            if health.Health.is_rejected(entry):
+                prefix = "[rejected] "
+            elif health.Health.needs_test_opening(entry):
+                prefix = "[test opening] "
+            self.listbox.insert("end", f"{prefix}{site} — {username}")
+        self._update_alert()
 
     def _toggle_password_view(self) -> None:
         if self.show_password_var.get():
@@ -710,6 +813,7 @@ class HandshakeFace:
     def _show_gate(self, challenge: dict) -> None:
         self.locked_frame.pack_forget()
         self.open_frame.pack_forget()
+        self._update_alert()
         for child in self.gate_frame.winfo_children():
             child.destroy()
         self.gate_vars = []
@@ -1280,6 +1384,481 @@ class HandshakeFace:
         ).pack(side="left", padx=(10, 0))
 
         refresh()
+
+    # -- the Health Check: stale-key alarm and Account Map ---------------
+
+    def _select_entry(self, index: int) -> None:
+        if not self.vault.is_open or not 0 <= index < len(self.vault.entries):
+            return
+        self.selected_index = index
+        self.listbox.selection_clear(0, "end")
+        self.listbox.selection_set(index)
+        self.listbox.see(index)
+        self._load_form(self.vault.entries[index])
+
+    def mark_rejected(self) -> None:
+        if not self.vault.is_open:
+            return
+        if self.selected_index is None or self.selected_index >= len(self.vault.entries):
+            self.sound("tap")
+            self._say("Select an account in the list first, then Mark Rejected.")
+            messagebox.showinfo(
+                "THE HANDSHAKE", "Select an account in the list first, then Mark Rejected."
+            )
+            return
+        entry = self.vault.entries[self.selected_index]
+        name = entry["site"] or entry["username"] or "this account"
+        try:
+            self.health.mark_rejected(self.selected_index)
+        except (health.HealthError, vault.VaultError, IndexError) as exc:
+            self.sound("error")
+            self._say(str(exc))
+            return
+        index = self.selected_index
+        self._refresh_entries()
+        self._select_entry(index)
+        self.sound("ok")
+        self._say(
+            f"Marked {name} rejected. It stays flagged until its password is replaced."
+        )
+
+    def mark_verified_today(self) -> None:
+        if not self.vault.is_open:
+            return
+        if self.selected_index is None or self.selected_index >= len(self.vault.entries):
+            self.sound("tap")
+            self._say("Select an account in the list first, then Verified Today.")
+            messagebox.showinfo(
+                "THE HANDSHAKE", "Select an account in the list first, then Verified Today."
+            )
+            return
+        entry = self.vault.entries[self.selected_index]
+        name = entry["site"] or entry["username"] or "this account"
+        try:
+            self.health.mark_verified_today(self.selected_index)
+        except (health.HealthError, vault.VaultError, IndexError) as exc:
+            self.sound("error")
+            self._say(str(exc))
+            return
+        index = self.selected_index
+        self._refresh_entries()
+        self._select_entry(index)
+        self.sound("ok")
+        self._say(f"Marked {name} verified today. The key is trusted again.")
+
+    def _open_map(self) -> None:
+        if not self.vault.is_open:
+            return
+        data = self.health.account_map()
+        window = tk.Toplevel(self.root)
+        window.title("THE HANDSHAKE — Account Map")
+        window.configure(bg=BG)
+        window.transient(self.root)
+        try:
+            window.state("zoomed")
+        except tk.TclError:
+            window.geometry("1100x760")
+
+        tk.Label(
+            window, text="Account Map", font=self.font(24, "bold"), bg=BG, fg=INK
+        ).pack(anchor="w", padx=18, pady=(14, 0))
+        tk.Label(
+            window,
+            text=(
+                "Every account on its spoke from your main email, with the exact username "
+                "shown. Tap any account to open it in the vault."
+            ),
+            font=self.font(14),
+            bg=BG,
+            fg=MUTED,
+        ).pack(anchor="w", padx=18, pady=(0, 4))
+        if data["missing"]:
+            tk.Label(
+                window,
+                text="Partial map: " + "; ".join(data["missing"]) + ".",
+                font=self.font(14, "bold"),
+                bg="#fbe9c9",
+                fg="#6b4a10",
+                anchor="w",
+                justify="left",
+                wraplength=1000,
+                padx=12,
+                pady=6,
+            ).pack(fill="x", padx=18, pady=(0, 4))
+
+        canvas = tk.Canvas(window, bg=PANEL, highlightthickness=0)
+        canvas.pack(fill="both", expand=True, padx=18, pady=4)
+
+        def draw(event=None) -> None:
+            canvas.delete("all")
+            width = max(canvas.winfo_width(), 640)
+            height = max(canvas.winfo_height(), 440)
+            cx, cy = width / 2, height / 2
+            nodes = data["nodes"]
+            if not nodes:
+                canvas.create_text(
+                    cx,
+                    cy,
+                    text=(
+                        "No accounts entered yet — the map is empty.\n"
+                        "Add accounts in the vault and each one appears here on its spoke."
+                    ),
+                    font=self.font(18, "bold"),
+                    fill=MUTED,
+                    justify="center",
+                    width=560,
+                )
+                return
+            radius_x = max(width / 2 - 150, 180)
+            radius_y = max(height / 2 - 120, 140)
+            center_text = data["center"] or "no main email recorded"
+            canvas.create_oval(
+                cx - 130,
+                cy - 44,
+                cx + 130,
+                cy + 44,
+                fill="#dfe9f0",
+                outline=ACCENT,
+                width=3,
+            )
+            canvas.create_text(
+                cx,
+                cy,
+                text=center_text,
+                font=self.font(14, "bold"),
+                fill=INK,
+                width=230,
+                justify="center",
+            )
+            count = len(nodes)
+            for position, node in enumerate(nodes):
+                angle = -math.pi / 2 + (2 * math.pi * position / count)
+                x = cx + radius_x * math.cos(angle)
+                y = cy + radius_y * math.sin(angle)
+                x = min(max(x, 100), width - 100)
+                y = min(max(y, 70), height - 70)
+                tag = f"node{node['index']}"
+                canvas.create_line(cx, cy, x, y, fill="#c2d2dd", width=2, tags=(tag,))
+                canvas.create_oval(
+                    x - 90,
+                    y - 46,
+                    x + 90,
+                    y + 46,
+                    fill="#ffffff",
+                    outline=ACCENT,
+                    width=2,
+                    tags=(tag, "clickable"),
+                )
+                lines = [node["site"] or "(no site)", node["username"] or "(no username)"]
+                if node["email"]:
+                    lines.append(node["email"])
+                if node["linked"]:
+                    lines.append("via " + node["linked"])
+                canvas.create_text(
+                    x,
+                    y,
+                    text="\n".join(lines),
+                    font=self.font(11, "bold"),
+                    fill=INK,
+                    justify="center",
+                    width=165,
+                    tags=(tag, "clickable"),
+                )
+            canvas.tag_bind("clickable", "<Button-1>", on_click)
+
+        def on_click(event=None) -> None:
+            tags = canvas.gettags("current")
+            for tag in tags:
+                if tag.startswith("node"):
+                    try:
+                        index = int(tag[4:])
+                    except ValueError:
+                        return
+                    window.destroy()
+                    self._select_entry(index)
+                    self.sound("tap")
+                    self._say("Opened the account from the Account Map.")
+                    return
+
+        bottom = tk.Frame(window, bg=BG)
+        bottom.pack(fill="x", padx=18, pady=(4, 12))
+        tk.Button(
+            bottom,
+            text="Close the Map",
+            font=self.font(15, "bold"),
+            bg="#e9e4d5",
+            fg=INK,
+            activebackground="#dad4c2",
+            padx=16,
+            pady=8,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=window.destroy,
+        ).pack(side="right")
+        canvas.bind("<Configure>", draw)
+        window.after(120, draw)
+
+    # -- the Setup Assistant ---------------------------------------------
+
+    ASSISTANT_STEPS = (
+        ("site", "Site", "Which site or service is this account for? (for example github.com)"),
+        (
+            "username",
+            "Username",
+            "What username signs in here? Write it exactly as the site shows it.",
+        ),
+        (
+            "password",
+            "Password",
+            "The password for this account. It is stored encrypted in your vault.",
+        ),
+        (
+            "email",
+            "Email the account hangs on",
+            "Which email address does this account belong to? Codes and resets go here.",
+        ),
+        ("sign_in", "How it signs in", "Choose how this site proves it is you."),
+        (
+            "linked_accounts",
+            "Linked accounts",
+            "Does this account hang on another one? (for example: itch.io signs in through GitHub aarpoman1)",
+        ),
+        (
+            "code_road",
+            "Code road",
+            "Where does a code from this site go? (which email, which phone, which linked account)",
+        ),
+        (
+            "code_limit",
+            "Daily code limit",
+            "How many codes can this site send per day? Leave blank if you don't know.",
+        ),
+    )
+
+    def _open_assistant(self) -> None:
+        if not self.vault.is_open:
+            return
+        window = tk.Toplevel(self.root)
+        window.title("THE HANDSHAKE — Setup Assistant")
+        window.configure(bg=PANEL)
+        window.transient(self.root)
+        window.geometry("760x560")
+        try:
+            window.grab_set()
+        except tk.TclError:
+            pass
+
+        state = {"step": 0, "account": 1, "values": {key: tk.StringVar() for key, _, _ in self.ASSISTANT_STEPS}}
+        state["values"]["sign_in"].set(vault.SIGN_IN_OPTIONS[0])
+
+        tk.Label(
+            window, text="Setup Assistant", font=self.font(24, "bold"), bg=PANEL, fg=INK
+        ).pack(anchor="w", padx=24, pady=(20, 2))
+        progress_var = tk.StringVar()
+        tk.Label(
+            window, textvariable=progress_var, font=self.font(14, "bold"), bg=PANEL, fg=ACCENT
+        ).pack(anchor="w", padx=24)
+        prompt_var = tk.StringVar()
+        tk.Label(
+            window,
+            textvariable=prompt_var,
+            font=self.font(17),
+            bg=PANEL,
+            fg=INK,
+            justify="left",
+            wraplength=700,
+        ).pack(anchor="w", padx=24, pady=(14, 8))
+
+        field_holder = tk.Frame(window, bg=PANEL)
+        field_holder.pack(anchor="w", padx=24, fill="x")
+
+        hint_var = tk.StringVar(
+            value="Enter your accounts one at a time. Skip any site you don't want to add now."
+        )
+        buttons = tk.Frame(window, bg=PANEL)
+        buttons.pack(side="bottom", fill="x", padx=24, pady=(8, 18))
+
+        def current_field():
+            key = self.ASSISTANT_STEPS[state["step"]][0]
+            return key, state["values"][key]
+
+        def show_step() -> None:
+            for child in field_holder.winfo_children():
+                child.destroy()
+            key, title, prompt = self.ASSISTANT_STEPS[state["step"]]
+            progress_var.set(
+                f"Account {state['account']} · step {state['step'] + 1} of {len(self.ASSISTANT_STEPS)} — {title}"
+            )
+            prompt_var.set(prompt)
+            if key == "sign_in":
+                box = ttk.Combobox(
+                    field_holder,
+                    textvariable=state["values"][key],
+                    values=vault.SIGN_IN_OPTIONS,
+                    state="readonly",
+                    font=self.font(18),
+                    width=28,
+                )
+                box.pack(anchor="w")
+                box.focus_set()
+            else:
+                entry = tk.Entry(
+                    field_holder,
+                    textvariable=state["values"][key],
+                    font=self.font(19),
+                    width=42,
+                    bg="#ffffff",
+                    fg=INK,
+                    relief="solid",
+                    bd=2,
+                    show="\u2022" if key == "password" else "",
+                )
+                entry.pack(anchor="w")
+                entry.focus_set()
+                entry.bind("<Return>", lambda event: next_step())
+            hint_var.set(
+                "Enter your accounts one at a time. Skip any site you don't want to add now, "
+                "or press Finish when the vault is ready."
+            )
+
+        def save_current() -> bool:
+            values = {key: var.get() for key, var in state["values"].items()}
+            if not values["site"].strip() and not values["username"].strip():
+                messagebox.showinfo(
+                    "THE HANDSHAKE",
+                    "Add at least a site or a username for this account, or press Skip Account.",
+                    parent=window,
+                )
+                return False
+            entry = vault.blank_entry()
+            entry.update(values)
+            try:
+                self.vault.add_entry(entry)
+            except (vault.VaultError, ValueError) as exc:
+                self.sound("error")
+                messagebox.showerror("THE HANDSHAKE", str(exc), parent=window)
+                return False
+            for var in state["values"].values():
+                var.set("")
+            state["values"]["sign_in"].set(vault.SIGN_IN_OPTIONS[0])
+            state["step"] = 0
+            state["account"] += 1
+            self._refresh_entries()
+            self.sound("ok")
+            return True
+
+        def next_step() -> None:
+            if state["step"] >= len(self.ASSISTANT_STEPS) - 1:
+                if save_current():
+                    show_step()
+                return
+            state["step"] += 1
+            self.sound("tap")
+            show_step()
+
+        def back_step() -> None:
+            if state["step"] == 0:
+                self.sound("tap")
+                self._say("Already at the first step of this account.")
+                return
+            state["step"] -= 1
+            self.sound("tap")
+            show_step()
+
+        def skip_account() -> None:
+            for var in state["values"].values():
+                var.set("")
+            state["values"]["sign_in"].set(vault.SIGN_IN_OPTIONS[0])
+            state["step"] = 0
+            state["account"] += 1
+            self.sound("tap")
+            show_step()
+
+        def finish() -> None:
+            has_data = any(
+                var.get().strip()
+                for key, var in state["values"].items()
+                if key != "sign_in"
+            )
+            if has_data and not save_current():
+                return
+            window.destroy()
+            self._refresh_entries()
+            self.sound("ok")
+            self._say("Setup finished. Here is your Account Map.")
+            self._open_map()
+
+        tk.Label(
+            buttons,
+            textvariable=hint_var,
+            font=self.font(12),
+            bg=PANEL,
+            fg=MUTED,
+            justify="left",
+            wraplength=700,
+        ).pack(anchor="w", pady=(0, 8))
+        row = tk.Frame(buttons, bg=PANEL)
+        row.pack(fill="x")
+        tk.Button(
+            row,
+            text="Back",
+            font=self.font(15, "bold"),
+            bg="#e9e4d5",
+            fg=INK,
+            activebackground="#dad4c2",
+            padx=14,
+            pady=9,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=back_step,
+        ).pack(side="left")
+        tk.Button(
+            row,
+            text="Skip Account",
+            font=self.font(15, "bold"),
+            bg="#f6e3e3",
+            fg=CRIMSON,
+            activebackground="#e9cdcd",
+            padx=14,
+            pady=9,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=skip_account,
+        ).pack(side="left", padx=(8, 0))
+        tk.Button(
+            row,
+            text="Finish and Show Map",
+            font=self.font(15, "bold"),
+            bg="#dfe9f0",
+            fg="#143a51",
+            activebackground="#cfdde8",
+            padx=14,
+            pady=9,
+            relief="raised",
+            bd=2,
+            cursor="hand2",
+            command=finish,
+        ).pack(side="right")
+        tk.Button(
+            row,
+            text="Next",
+            font=self.font(16, "bold"),
+            bg=ACCENT,
+            fg="#ffffff",
+            activebackground="#143a51",
+            activeforeground="#ffffff",
+            padx=18,
+            pady=9,
+            relief="raised",
+            bd=3,
+            cursor="hand2",
+            command=next_step,
+        ).pack(side="right", padx=(0, 8))
+
+        show_step()
 
     # -- closing ---------------------------------------------------------
 

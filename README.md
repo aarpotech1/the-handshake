@@ -10,9 +10,9 @@ One line: *The Handshake remembers every door, every key, and which key fits —
 - **The Health Check** — the stale-key alarm (one tap marks a refused password until it's replaced) and the Account Map: every account drawn on its spoke from the owner's email, exact usernames shown, so near-identical account names can never be confused again.
 
 ## Status
-ROUGH DRAFT — the design paper is in this repo (`THE-HANDSHAKE-DESIGN.md`), project brief in `PROJECT-BRIEF.md`. Built so far: the Vault (`vault.py`, AES-256-GCM with the master password derived in memory only, never stored, on-device) with its Tkinter window (`face.py`), the Verifier's second gate (`verifier.py` — security question set, one-time code list, or local confirm code, stored hashed inside the encrypted vault), and the counted tests (`tests/`). Sent to FluidMilk as a project 2026-12-29 through the Grok Transfer road. Price is the Captain's to set; updates free forever on the same product (house law).
+VIP BUILD COMPLETE — the Vault (`vault.py`, AES-256-GCM with the master password derived in memory only, never stored, on-device), the Verifier (`verifier.py` — the second gate, the code road shown before a code is requested, and daily code discipline), the Health Check (`health.py` — stale-key alarm, a year's age alarm, and the Account Map), the Setup Assistant and window (`face.py`), and the counted tests (`tests/`). Package it with `python3 build_package.py` (writes `dist/TheHandshake.zip` with the paperwork and counted test report). Price is the Captain's to set; updates free forever on the same product (house law).
 
-To run: `pip install -r requirements.txt`, then `python3 face.py`. Tests: `python3 tests/test_vault.py` and `python3 tests/test_verifier.py`.
+To run: `pip install -r requirements.txt`, then `python3 face.py`. Tests: `python3 tests/test_vault.py`, `python3 tests/test_verifier.py`, `python3 tests/test_road.py`, `python3 tests/test_health.py`.
 
 ## House law carried in this repo
 Master ON/OFF switch on the face · readable source · FCC NOTICE — RECEIVE-ONLY SOFTWARE in the paperwork (`FCC-NOTICE.txt`) · share-cookie with `COOKIE-CONSENT.txt` (an invitation, never data — vault contents never travel) · every maker thanked in `CREDITS.txt` · written for AI and human learning, to harm neither.
